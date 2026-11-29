@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>DJ Mixer PWA</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icons/icon-192.png">
+</head>
+<body>
+    <h1>🎧 DJ Mixer PWA</h1>
+
+    <section class="deck" data-deck="0">
+        <h2>Pista A <small>suena primero</small></h2>
+        <label class="file-btn">📂 Elegir canción<input type="file" accept="audio/*" hidden></label>
+        <div class="info">Sin cargar</div>
+        <div class="deck-body" hidden>
+            <div class="bpm-row">
+                <label>BPM <input type="number" class="bpm" step="0.01" min="40" max="250"></label>
+                <button class="mini" data-bpm="0.5">÷2</button>
+                <button class="mini" data-bpm="2">×2</button>
+            </div>
+            <p class="hint">Toca la onda donde quieres que <b>empiece a entrar la Pista B</b> (normalmente cerca del final).</p>
+            <canvas class="overview"></canvas>
+            <canvas class="zoom"></canvas>
+            <div class="cue-row">
+                <button class="mini" data-move="-4">◀◀ compás</button>
+                <button class="mini" data-move="-1">◀ beat</button>
+                <span class="cue-time">0:00.00</span>
+                <button class="mini" data-move="1">beat ▶</button>
+                <button class="mini" data-move="4">compás ▶▶</button>
+            </div>
+            <button class="listen">▶ Escuchar desde el punto</button>
+        </div>
+    </section>
+
+    <section class="deck" data-deck="1">
+        <h2>Pista B <small>entra después</small></h2>
+        <label class="file-btn">📂 Elegir canción<input type="file" accept="audio/*" hidden></label>
+        <div class="info">Sin cargar</div>
+        <div class="deck-body" hidden>
+            <div class="bpm-row">
+                <label>BPM <input type="number" class="bpm" step="0.01" min="40" max="250"></label>
+                <button class="mini" data-bpm="0.5">÷2</button>
+                <button class="mini" data-bpm="2">×2</button>
+            </div>
+            <p class="hint">Toca la onda en el punto <b>desde donde debe entrar</b> (un intro o un buen arranque).</p>
+            <canvas class="overview"></canvas>
+            <canvas class="zoom"></canvas>
+            <div class="cue-row">
+                <button class="mini" data-move="-4">◀◀ compás</button>
+                <button class="mini" data-move="-1">◀ beat</button>
+                <span class="cue-time">0:00.00</span>
+                <button class="mini" data-move="1">beat ▶</button>
+                <button class="mini" data-move="4">compás ▶▶</button>
+            </div>
+            <button class="listen">▶ Escuchar desde el punto</button>
+        </div>
+    </section>
+
+    <section class="panel" id="mixPanel" hidden>
+        <h2>Mezcla</h2>
+        <div class="info" id="syncInfo"></div>
+        <label>Duración de la transición
+            <select id="bars">
+                <option value="2">2 compases</option>
+                <option value="4">4 compases</option>
+                <option value="8" selected>8 compases</option>
+                <option value="16">16 compases</option>
+            </select>
+        </label>
+        <label>Ajuste fino de B: <b id="phaseVal">0 ms</b>
+            <input type="range" id="phase" min="-100" max="100" step="5" value="0">
+        </label>
+        <button id="btnRender">🎛️ Generar previews</button>
+        <p class="hint">Si los golpes suenan "cruzados", mueve el punto de B un beat (◀ / ▶) y vuelve a generar.</p>
+    </section>
+
+    <section id="previews"></section>
+
+    <div id="status" class="status"></div>
+
+    <script src="bpm.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
