@@ -22,9 +22,10 @@
                 <button class="mini" data-bpm="0.5">÷2</button>
                 <button class="mini" data-bpm="2">×2</button>
             </div>
-            <p class="hint">Toca la onda donde quieres que <b>empiece a entrar la Pista B</b> (normalmente cerca del final).</p>
+            <p class="hint">Arrastra la <b class="green">línea verde</b> a donde quieres que <b>empiece a entrar la Pista B</b> (normalmente cerca del final). Es solo una sugerencia.</p>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
+            <div class="final-info"></div>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
                 <button class="mini" data-move="-1">◀ beat</button>
@@ -46,9 +47,10 @@
                 <button class="mini" data-bpm="0.5">÷2</button>
                 <button class="mini" data-bpm="2">×2</button>
             </div>
-            <p class="hint">Toca la onda en el punto <b>desde donde debe entrar</b> (un intro o un buen arranque).</p>
+            <p class="hint">Arrastra la <b class="green">línea verde</b> al punto <b>desde donde debe entrar</b> (un intro o un buen arranque). Es solo una sugerencia.</p>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
+            <div class="final-info"></div>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
                 <button class="mini" data-move="-1">◀ beat</button>
@@ -63,14 +65,14 @@
     <section class="panel" id="mixPanel" hidden>
         <h2>Mezcla</h2>
         <div class="info" id="syncInfo"></div>
-        <label>Duración de la transición
-            <select id="bars">
-                <option value="2">2 compases</option>
-                <option value="4">4 compases</option>
-                <option value="8" selected>8 compases</option>
-                <option value="16">16 compases</option>
-            </select>
+        <label>Traslapo (ambas sonando): <b id="overlapVal"></b>
+            <input type="range" id="overlap" min="3" max="5" step="0.5" value="4">
         </label>
+        <label class="check">
+            <input type="checkbox" id="auto" checked>
+            Buscar el punto más limpio cerca de mi sugerencia
+        </label>
+        <p class="hint">La línea blanca punteada es el punto que eligió el sistema. Desmarca la casilla para usar exactamente tu línea verde.</p>
         <label>Ajuste fino de B: <b id="phaseVal">0 ms</b>
             <input type="range" id="phase" min="-100" max="100" step="5" value="0">
         </label>

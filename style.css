@@ -20,8 +20,16 @@ h1 { text-align: center; margin-bottom: 20px; color: #e94560; }
     margin-bottom: 15px;
 }
 .panel, .preview { border-color: #0f3460; }
+.deck[data-deck="0"] { --c: #e94560; border-color: #e94560; }
+.deck[data-deck="1"] { --c: #3a86ff; border-color: #3a86ff; }
 
 h2 { color: #e94560; margin-bottom: 10px; font-size: 20px; }
+.deck h2 { color: var(--c); }
+.deck .file-btn { border: 1px solid var(--c); }
+.green { color: #2ecc71; }
+.final-info { font-size: 13px; color: #fff; margin-top: 6px; min-height: 18px; }
+label.check { display: flex; align-items: center; gap: 10px; }
+label.check input { width: 20px; height: 20px; accent-color: #2ecc71; }
 h2 small { color: #a8d8ea; font-size: 13px; font-weight: normal; margin-left: 6px; }
 
 .file-btn {
@@ -63,6 +71,7 @@ canvas {
     border-radius: 6px;
     touch-action: manipulation;
 }
+canvas.overview, canvas.zoom { touch-action: none; cursor: ew-resize; }
 canvas.overview { height: 60px; margin-bottom: 6px; }
 canvas.zoom { height: 90px; }
 canvas.mini-wave { height: 50px; margin: 8px 0; }

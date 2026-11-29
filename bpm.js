@@ -9,20 +9,28 @@ const BPM = (() => {
         const sr = buffer.sampleRate;
         const c0 = buffer.getChannelData(0);
         const c1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : c0;
-        const a = 1 - Math.exp(-2 * Math.PI * 150 / sr); // paso-bajo ~150 Hz
+        const a = 1 - Math.exp(-2 * Math.PI * 150 / sr);   // paso-bajo ~150 Hz (bombo/bajo)
+        const aM1 = 1 - Math.exp(-2 * Math.PI * 300 / sr);  // banda media 300 Hz–3 kHz (voces/melodía)
+        const aM2 = 1 - Math.exp(-2 * Math.PI * 3000 / sr);
         const frames = Math.floor(buffer.length / HOP);
         const low = new Float32Array(frames);
         const full = new Float32Array(frames);
-        let y1 = 0, y2 = 0, idx = 0;
+        const lowMS = new Float32Array(frames), midMS = new Float32Array(frames), fullMS = new Float32Array(frames);
+        let y1 = 0, y2 = 0, m1 = 0, m2 = 0, idx = 0;
         for (let f = 0; f < frames; f++) {
-            let sl = 0, sf = 0;
+            let sl = 0, sf = 0, sm = 0;
             for (let k = 0; k < HOP; k++, idx++) {
                 const x = (c0[idx] + c1[idx]) * 0.5;
                 y1 += a * (x - y1);
                 y2 += a * (y1 - y2);
+                m1 += aM1 * (x - m1);
+                m2 += aM2 * (x - m2);
+                const mid = m2 - m1;
                 sl += y2 * y2;
                 sf += x * x;
+                sm += mid * mid;
             }
+            lowMS[f] = sl / HOP; midMS[f] = sm / HOP; fullMS[f] = sf / HOP;
             low[f] = Math.log(1e-6 + sl / HOP);
             full[f] = Math.log(1e-6 + sf / HOP);
         }
@@ -44,7 +52,7 @@ const BPM = (() => {
         }
         const s = new Float32Array(frames);
         for (let f = 1; f < frames - 1; f++) s[f] = 0.25 * o[f - 1] + 0.5 * o[f] + 0.25 * o[f + 1];
-        return { env: s, fps: sr / HOP };
+        return { env: s, fps: sr / HOP, lowMS, midMS, fullMS };
     }
 
     // Puntaje de un período P (en frames): mejor fase, contraste beat vs contratiempo
@@ -67,7 +75,8 @@ const BPM = (() => {
     }
 
     function analyze(buffer, { min = 80, max = 180 } = {}) {
-        const { env: o, fps } = onsetEnvelope(buffer);
+        const feat = onsetEnvelope(buffer);
+        const { env: o, fps } = feat;
         const n = o.length;
         const toBpm = L => 60 * fps / L;
 
@@ -110,10 +119,26 @@ const BPM = (() => {
         let offset = (r.phase + 0.5) / fps;
         offset = offset % period;
 
-        return { bpm: Math.round(r.bpm * 100) / 100, offset, confidence: r.score };
+        return { bpm: Math.round(r.bpm * 100) / 100, offset, confidence: r.score, features: feat };
     }
 
-    return { analyze };
+    // Volumen percibido aproximado (RMS con compuerta relativa, graves atenuados, bloques de 0.4 s)
+    function loudness(feat) {
+        const B = Math.max(1, Math.round(0.4 * feat.fps));
+        const blocks = [];
+        for (let i = 0; i + B <= feat.fullMS.length; i += B) {
+            let e = 0;
+            for (let j = i; j < i + B; j++) e += Math.max(0, feat.fullMS[j] - 0.5 * feat.lowMS[j]);
+            blocks.push(e / B);
+        }
+        const loud = blocks.filter(e => e > 1e-7);
+        if (!loud.length) return 0;
+        const mean = loud.reduce((x, y) => x + y, 0) / loud.length;
+        const gated = loud.filter(e => e > mean / 10);
+        return Math.sqrt(gated.reduce((x, y) => x + y, 0) / gated.length);
+    }
+
+    return { analyze, loudness };
 })();
 
 if (typeof module !== 'undefined') module.exports = BPM;
