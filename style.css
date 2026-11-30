@@ -126,9 +126,14 @@ button:active:not(:disabled) { transform: scale(0.98); }
 
 .cue-row .mini { flex: 1; padding: 8px 2px; }
 
-.play-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 36px; }
-.play-time { font-family: monospace; font-size: 18px; color: #ffd23f; }
-.play-row .mark { background: #2ecc71; color: #062; font-size: 15px; padding: 10px 14px; }
+
+.transport { display: flex; gap: 8px; margin-top: 8px; align-items: stretch; }
+.transport .listen { flex: 1; margin: 0; }
+.transport .seek { padding: 8px 10px; font-size: 14px; }
+.play-time { font-family: monospace; font-size: 18px; color: #ffd23f; text-align: center; margin-top: 8px; min-height: 24px; }
+button.mark { background: #2ecc71; color: #04311a; font-size: 18px; padding: 16px; }
+button.mark:disabled { background: #2c4a3a; color: #8fb3a0; }
+button.mark.done { background: #ffd23f; color: #3a2c00; }
 
 .metro-lbl { font-size: 13px; color: #ccc; margin-top: 8px; }
 .metro-lbl input { width: 18px; height: 18px; accent-color: #ffd23f; }

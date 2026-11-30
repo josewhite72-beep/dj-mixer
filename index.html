@@ -26,6 +26,13 @@
             <p class="hint">Arrastra la <b class="green">línea verde</b> a donde quieres que <b>empiece a entrar la Pista B</b> (normalmente cerca del final). Es solo una sugerencia.</p>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
+            <div class="transport">
+                <button class="mini seek" data-seek="-10">⏪ 10 s</button>
+                <button class="listen">▶ Escuchar</button>
+                <button class="mini seek" data-seek="10">10 s ⏩</button>
+            </div>
+            <div class="play-time">Toca ▶ Escuchar y marca el punto mientras suena</div>
+            <button class="mark" disabled>📍 Marcar punto de mezcla aquí</button>
             <div class="final-info"></div>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
@@ -34,12 +41,7 @@
                 <button class="mini" data-move="1">beat ▶</button>
                 <button class="mini" data-move="4">compás ▶▶</button>
             </div>
-            <div class="play-row">
-                <span class="play-time"></span>
-                <button class="mini mark" hidden>📍 Marcar aquí</button>
-            </div>
             <label class="check metro-lbl"><input type="checkbox" class="metro"> 🥁 Clic de metrónomo al escuchar (para comprobar el BPM)</label>
-            <button class="listen">▶ Escuchar desde la línea verde</button>
         </div>
     </section>
 
@@ -57,6 +59,13 @@
             <p class="hint">Arrastra la <b class="green">línea verde</b> al punto <b>desde donde debe entrar</b> (un intro o un buen arranque). Es solo una sugerencia.</p>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
+            <div class="transport">
+                <button class="mini seek" data-seek="-10">⏪ 10 s</button>
+                <button class="listen">▶ Escuchar</button>
+                <button class="mini seek" data-seek="10">10 s ⏩</button>
+            </div>
+            <div class="play-time">Toca ▶ Escuchar y marca el punto mientras suena</div>
+            <button class="mark" disabled>📍 Marcar punto de mezcla aquí</button>
             <div class="final-info"></div>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
@@ -65,12 +74,7 @@
                 <button class="mini" data-move="1">beat ▶</button>
                 <button class="mini" data-move="4">compás ▶▶</button>
             </div>
-            <div class="play-row">
-                <span class="play-time"></span>
-                <button class="mini mark" hidden>📍 Marcar aquí</button>
-            </div>
             <label class="check metro-lbl"><input type="checkbox" class="metro"> 🥁 Clic de metrónomo al escuchar (para comprobar el BPM)</label>
-            <button class="listen">▶ Escuchar desde la línea verde</button>
         </div>
     </section>
 

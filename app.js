@@ -497,7 +497,7 @@ function play(buffer, offset, onStop, onTick, gain = 1, deck = null) {
 }
 
 function resetListenButtons() {
-    document.querySelectorAll('.listen').forEach(b => b.textContent = '▶ Escuchar desde la línea verde');
+    document.querySelectorAll('.listen').forEach(b => b.textContent = '▶ Escuchar');
     document.querySelectorAll('.preview .play').forEach(b => b.textContent = '▶ Preview');
 }
 
@@ -767,14 +767,15 @@ function download(blob, name) {
 function startDeckPlay(i, from) {
     const d = decks[i]; if (!d) return;
     const el = deckEl(i);
+    stopLive(); // cerrar antes la reproducción anterior (su cierre reinicia los botones)
     resetListenButtons();
     el.querySelector('.listen').textContent = '⏹ Detener';
-    el.querySelector('.mark').hidden = false;
+    el.querySelector('.mark').disabled = false;
     const t = el.querySelector('.play-time');
     play(d.buffer, Math.max(0, Math.min(d.duration - 0.05, from)), () => {
-        el.querySelector('.listen').textContent = '▶ Escuchar desde la línea verde';
-        el.querySelector('.mark').hidden = true;
-        t.textContent = '';
+        el.querySelector('.listen').textContent = '▶ Escuchar';
+        el.querySelector('.mark').disabled = true;
+        t.textContent = 'Toca ▶ Escuchar y marca el punto mientras suena';
         drawOverview(i); drawZoom(i);
     }, () => {
         const pos = livePos(i);
@@ -877,10 +878,25 @@ document.querySelectorAll('.deck').forEach(el => {
         startDeckPlay(i, decks[i].cue);
     });
     // Fija la línea verde donde va la canción, sin detenerla
-    el.querySelector('.mark').addEventListener('click', () => {
+    const markBtn = el.querySelector('.mark');
+    markBtn.addEventListener('click', () => {
         const pos = livePos(i);
-        if (pos != null) setCue(i, pos);
+        if (pos == null) return;
+        setCue(i, pos);
+        markBtn.textContent = `✔ Marcado en ${fmt(decks[i].cue)}`;
+        markBtn.classList.add('done');
+        clearTimeout(markBtn._t);
+        markBtn._t = setTimeout(() => {
+            markBtn.textContent = '📍 Marcar punto de mezcla aquí';
+            markBtn.classList.remove('done');
+        }, 1500);
     });
+    // Saltar 10 s atrás/adelante (no mueve la línea verde)
+    el.querySelectorAll('.seek').forEach(b => b.addEventListener('click', () => {
+        const d = decks[i]; if (!d) return;
+        const pos = livePos(i);
+        startDeckPlay(i, (pos != null ? pos : d.cue) + +b.dataset.seek);
+    }));
 });
 
 $('overlap').addEventListener('input', () => refreshAll());
