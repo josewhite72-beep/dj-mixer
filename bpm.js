@@ -103,23 +103,26 @@ const BPM = (() => {
         while (bpm < min) bpm *= 2;
         while (bpm >= max) bpm /= 2;
 
-        // --- Refinado con peine sobre toda la canción ---
-        const search = (center, span, step) => {
+        const r = refine(feat, bpm);
+        return { ...r, features: feat };
+    }
+
+    // Afina un BPM aproximado (detectado, escrito o marcado con Tap) y calcula dónde cae el primer beat
+    function refine(feat, guess, span = 0.02) {
+        const { env: o, fps } = feat;
+        const search = (center, sp, step) => {
             let best = { score: -Infinity };
-            for (let b = center - span; b <= center + span + 1e-9; b += step) {
+            for (let b = center - sp; b <= center + sp + 1e-9; b += step) {
                 const r = comb(o, 60 * fps / b);
                 if (r.score > best.score) best = { ...r, bpm: b };
             }
             return best;
         };
-        let r = search(bpm, bpm * 0.02, 0.02);
+        let r = search(guess, guess * span, 0.02);
         r = search(r.bpm, 0.03, 0.002);
-
         const period = 60 / r.bpm;
-        let offset = (r.phase + 0.5) / fps;
-        offset = offset % period;
-
-        return { bpm: Math.round(r.bpm * 100) / 100, offset, confidence: r.score, features: feat };
+        const offset = ((r.phase + 0.5) / fps) % period;
+        return { bpm: Math.round(r.bpm * 100) / 100, offset, confidence: r.score };
     }
 
     // Volumen percibido aproximado (RMS con compuerta relativa, graves atenuados, bloques de 0.4 s)
@@ -138,7 +141,7 @@ const BPM = (() => {
         return Math.sqrt(gated.reduce((x, y) => x + y, 0) / gated.length);
     }
 
-    return { analyze, loudness };
+    return { analyze, refine, loudness };
 })();
 
 if (typeof module !== 'undefined') module.exports = BPM;

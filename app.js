@@ -204,12 +204,59 @@ async function loadDeck(i, file) {
     }
 }
 
+// Cambia el BPM y recalcula con precisión dónde caen los beats
 function setBpm(i, v) {
     const d = decks[i];
     if (!d || !(v >= 40 && v <= 250)) return;
-    d.bpm = Math.round(v * 100) / 100;
+    const r = BPM.refine(d.feat, v);
+    d.bpm = r.bpm;
+    d.offset = r.offset;
     d.cue = snap(d, d.cue);
     refreshAll();
+    status(`BPM de la Pista ${i ? 'B' : 'A'}: ${d.bpm.toFixed(2)}`);
+}
+
+// Tap tempo: toca al ritmo (mínimo 4 toques); al dejar de tocar se aplica
+const taps = [[], []], tapTimer = [null, null];
+function tap(i, btn) {
+    if (!decks[i]) return;
+    const now = performance.now();
+    const t = taps[i];
+    if (t.length && now - t[t.length - 1] > 2000) t.length = 0;
+    t.push(now);
+    clearTimeout(tapTimer[i]);
+    if (t.length < 4) { btn.textContent = `👆 ${t.length}…`; return; }
+    const iv = t.slice(1).map((x, k) => x - t[k]).sort((a, b) => a - b);
+    const bpm = 60000 / iv[Math.floor(iv.length / 2)];
+    btn.textContent = `👆 ${bpm.toFixed(1)}`;
+    tapTimer[i] = setTimeout(() => {
+        t.length = 0;
+        btn.textContent = '👆 Tap';
+        setBpm(i, bpm);
+    }, 1200);
+}
+
+// Metrónomo: clics sobre la rejilla de beats mientras suena la pista
+function scheduleClicks(i) {
+    const d = decks[i];
+    if (!live || live.deck !== i || !deckEl(i).querySelector('.metro').checked) return;
+    const p = beatLen(d), now = audioCtx.currentTime;
+    const toCtx = t => live.startAt + (t - live.offset);
+    if (live.nextK == null) live.nextK = Math.ceil((live.offset + Math.max(0, now - live.startAt) - d.offset) / p);
+    const kRef = Math.round((d.final - d.offset) / p);
+    for (;;) {
+        const t = d.offset + live.nextK * p, when = toCtx(t);
+        if (when > now + 0.25) break;
+        live.nextK++;
+        if (when < now) continue;
+        const accent = ((live.nextK - 1 - kRef) % 4 + 4) % 4 === 0;
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = accent ? 1760 : 1100;
+        g.gain.setValueAtTime(0.5, when);
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.04);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(when); o.stop(when + 0.05);
+    }
 }
 
 function setCue(i, t) {
@@ -733,6 +780,7 @@ function startDeckPlay(i, from) {
         const pos = livePos(i);
         if (pos == null) return;
         t.textContent = `▶ ${fmt(pos)}`;
+        scheduleClicks(i);
         drawOverview(i); drawZoom(i);
     }, d.gain, i);
 }
@@ -812,6 +860,9 @@ document.querySelectorAll('.deck').forEach(el => {
         e.target.value = '';
     });
     el.querySelector('.bpm').addEventListener('change', e => setBpm(i, parseFloat(e.target.value)));
+    const tapBtn = el.querySelector('.tap');
+    tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); tap(i, tapBtn); });
+    el.querySelector('.metro').addEventListener('change', e => { if (!e.target.checked && live) live.nextK = null; });
     el.querySelectorAll('[data-bpm]').forEach(b =>
         b.addEventListener('click', () => decks[i] && setBpm(i, decks[i].bpm * +b.dataset.bpm)));
     el.querySelectorAll('[data-move]').forEach(b =>

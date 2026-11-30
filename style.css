@@ -129,3 +129,7 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .play-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 36px; }
 .play-time { font-family: monospace; font-size: 18px; color: #ffd23f; }
 .play-row .mark { background: #2ecc71; color: #062; font-size: 15px; padding: 10px 14px; }
+
+.metro-lbl { font-size: 13px; color: #ccc; margin-top: 8px; }
+.metro-lbl input { width: 18px; height: 18px; accent-color: #ffd23f; }
+.bpm-row .tap { background: #6a4c93; min-width: 74px; }
