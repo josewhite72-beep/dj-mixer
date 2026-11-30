@@ -125,3 +125,7 @@ button:active:not(:disabled) { transform: scale(0.98); }
 @keyframes blink { 50% { opacity: 0.5; } }
 
 .cue-row .mini { flex: 1; padding: 8px 2px; }
+
+.play-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 36px; }
+.play-time { font-family: monospace; font-size: 18px; color: #ffd23f; }
+.play-row .mark { background: #2ecc71; color: #062; font-size: 15px; padding: 10px 14px; }

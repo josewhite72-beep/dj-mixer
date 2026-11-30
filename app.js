@@ -258,6 +258,22 @@ function drawCueLine(g, x, h, dpr) {
     g.moveTo(x - 7 * dpr, h); g.lineTo(x + 7 * dpr, h); g.lineTo(x, h - 9 * dpr);
     g.closePath(); g.fill();
 }
+// Cabezal de reproducción (amarillo)
+const HEAD = '#ffd23f';
+function drawPlayhead(g, x, h, dpr) {
+    g.fillStyle = HEAD;
+    g.fillRect(x - dpr, 0, 2 * dpr, h);
+    g.beginPath();
+    g.arc(x, h / 2, 4 * dpr, 0, 2 * Math.PI);
+    g.fill();
+}
+// Posición actual de la pista i (o null si no está sonando)
+function livePos(i) {
+    if (!live || live.deck !== i) return null;
+    const lat = audioCtx.outputLatency || audioCtx.baseLatency || 0;
+    return Math.max(0, Math.min(decks[i].duration, live.offset + audioCtx.currentTime - live.startAt - lat));
+}
+
 // Línea blanca punteada (punto elegido por el sistema)
 function drawFinalLine(g, x, h, dpr) {
     g.save();
@@ -288,12 +304,16 @@ function drawOverview(i) {
     }
     if (Math.abs(d.final - d.cue) > 0.01) drawFinalLine(g, xf, h, dpr);
     drawCueLine(g, d.cue / d.duration * w, h, dpr);
+    const pos = livePos(i);
+    if (pos != null) drawPlayhead(g, pos / d.duration * w, h, dpr);
 }
 
 const ZOOM_WIN = 12; // segundos visibles en el zoom
 const dragWin = [null, null]; // ventana congelada mientras se arrastra
 function zoomRange(i) {
     if (dragWin[i]) return dragWin[i];
+    const pos = livePos(i);
+    if (pos != null) return [pos - ZOOM_WIN / 3, pos + 2 * ZOOM_WIN / 3]; // el zoom sigue a la canción
     const d = decks[i];
     return [d.cue - ZOOM_WIN / 2, d.cue + ZOOM_WIN / 2];
 }
@@ -335,6 +355,8 @@ function drawZoom(i) {
     }
     if (Math.abs(d.final - d.cue) > 0.01) drawFinalLine(g, toX(d.final), h, dpr);
     drawCueLine(g, toX(d.cue), h, dpr);
+    const pos = livePos(i);
+    if (pos != null) drawPlayhead(g, toX(pos), h, dpr);
 }
 
 function refreshDeck(i) {
@@ -394,7 +416,7 @@ function stopLive() {
     l.onStop && l.onStop();
 }
 
-function play(buffer, offset, onStop, onTick, gain = 1) {
+function play(buffer, offset, onStop, onTick, gain = 1, deck = null) {
     ctx();
     stopLive();
     const src = audioCtx.createBufferSource();
@@ -404,7 +426,7 @@ function play(buffer, offset, onStop, onTick, gain = 1) {
     src.connect(g).connect(audioCtx.destination);
     const startAt = audioCtx.currentTime;
     src.start(0, offset);
-    const me = { src, onStop };
+    const me = { src, onStop, deck, offset, startAt };
     live = me;
     src.onended = () => { if (live === me) { live = null; onStop && onStop(); } };
     if (onTick) {
@@ -418,7 +440,7 @@ function play(buffer, offset, onStop, onTick, gain = 1) {
 }
 
 function resetListenButtons() {
-    document.querySelectorAll('.listen').forEach(b => b.textContent = '▶ Escuchar desde el punto');
+    document.querySelectorAll('.listen').forEach(b => b.textContent = '▶ Escuchar desde la línea verde');
     document.querySelectorAll('.preview .play').forEach(b => b.textContent = '▶ Preview');
 }
 
@@ -515,7 +537,7 @@ async function renderMix(style, full) {
 
 // ===== PREVIEWS =====
 function clearPreviews() {
-    if (previewSet.length) stopLive();
+    if (previewSet.length && live && live.deck === null) stopLive();
     previewSet = [];
     $('previews').innerHTML = '';
 }
@@ -663,10 +685,38 @@ function download(blob, name) {
     setTimeout(() => URL.revokeObjectURL(url), 60000); // no revocar de inmediato (Android)
 }
 
+// ===== ESCUCHAR UNA PISTA (con cabezal de avance) =====
+function startDeckPlay(i, from) {
+    const d = decks[i]; if (!d) return;
+    const el = deckEl(i);
+    resetListenButtons();
+    el.querySelector('.listen').textContent = '⏹ Detener';
+    el.querySelector('.mark').hidden = false;
+    const t = el.querySelector('.play-time');
+    play(d.buffer, Math.max(0, Math.min(d.duration - 0.05, from)), () => {
+        el.querySelector('.listen').textContent = '▶ Escuchar desde la línea verde';
+        el.querySelector('.mark').hidden = true;
+        t.textContent = '';
+        drawOverview(i); drawZoom(i);
+    }, () => {
+        const pos = livePos(i);
+        if (pos == null) return;
+        t.textContent = `▶ ${fmt(pos)}`;
+        drawOverview(i); drawZoom(i);
+    }, d.gain, i);
+}
+
+// Si la pista sonaba al empezar a arrastrar, sigue sonando desde la nueva línea verde
+function pauseForDrag(i) {
+    const was = !!(live && live.deck === i);
+    stopLive();
+    return was;
+}
+
 // ===== EVENTOS =====
 // Arrastre de la línea verde en la vista general (sigue al dedo)
 function bindOverviewDrag(i, canvas) {
-    let dragging = false;
+    let dragging = false, wasPlaying = false;
     const at = e => {
         const d = decks[i]; if (!d) return;
         const r = canvas.getBoundingClientRect();
@@ -676,11 +726,14 @@ function bindOverviewDrag(i, canvas) {
         if (!decks[i]) return;
         dragging = true;
         canvas.setPointerCapture(e.pointerId);
-        stopLive();
+        wasPlaying = pauseForDrag(i);
         at(e);
     });
     canvas.addEventListener('pointermove', e => dragging && at(e));
-    const end = () => { dragging = false; };
+    const end = () => {
+        if (dragging && wasPlaying) startDeckPlay(i, decks[i].cue);
+        dragging = false; wasPlaying = false;
+    };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
 }
@@ -691,9 +744,9 @@ function bindZoomDrag(i, canvas) {
     canvas.addEventListener('pointerdown', e => {
         const d = decks[i]; if (!d) return;
         canvas.setPointerCapture(e.pointerId);
-        stopLive();
         dragWin[i] = zoomRange(i);
-        start = { x: e.clientX, cue: d.cue, moved: false };
+        const wasPlaying = pauseForDrag(i);
+        start = { x: e.clientX, cue: d.cue, moved: false, wasPlaying };
     });
     canvas.addEventListener('pointermove', e => {
         if (!start) return;
@@ -710,9 +763,11 @@ function bindZoomDrag(i, canvas) {
             const [t0, t1] = dragWin[i];
             setCue(i, t0 + (e.clientX - r.left) / r.width * (t1 - t0));
         }
+        const resume = start.wasPlaying;
         start = null;
         dragWin[i] = null;
         scheduleRefresh();
+        if (resume) startDeckPlay(i, decks[i].cue);
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
@@ -734,13 +789,15 @@ document.querySelectorAll('.deck').forEach(el => {
     bindOverviewDrag(i, el.querySelector('.overview'));
     bindZoomDrag(i, el.querySelector('.zoom'));
 
-    const btn = el.querySelector('.listen');
-    btn.addEventListener('click', () => {
-        const d = decks[i]; if (!d) return;
-        if (live && btn.textContent.startsWith('⏹')) { stopLive(); return; }
-        resetListenButtons();
-        btn.textContent = '⏹ Detener';
-        play(d.buffer, d.final, () => { btn.textContent = '▶ Escuchar desde el punto'; }, null, d.gain);
+    el.querySelector('.listen').addEventListener('click', () => {
+        if (!decks[i]) return;
+        if (live && live.deck === i) { stopLive(); return; }
+        startDeckPlay(i, decks[i].cue);
+    });
+    // Fija la línea verde donde va la canción, sin detenerla
+    el.querySelector('.mark').addEventListener('click', () => {
+        const pos = livePos(i);
+        if (pos != null) setCue(i, pos);
     });
 });
 
