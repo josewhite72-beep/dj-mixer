@@ -47,17 +47,23 @@ function snap(d, t) {
     return s;
 }
 
-// Velocidad de B para igualar a A (prueba también la mitad/doble del tempo)
+// Tempo durante la mezcla: A y B se encuentran a mitad de camino.
+//  · rate = cuánto más rápida debe sonar B respecto de A (prueba mitad/doble tempo)
+//  · sA = velocidad de A en el traslapo (A acelera/frena poco a poco antes)
+//  · sB = velocidad de B en el traslapo (después vuelve poco a poco a 1)
+//  · T  = tempo común (BPM) durante el traslapo
 function syncInfo() {
     const A = decks[0], B = decks[1];
     const r0 = A.bpm / B.bpm;
     const rate = [r0, r0 / 2, r0 * 2].reduce((a, b) => Math.abs(Math.log(b)) < Math.abs(Math.log(a)) ? b : a);
-    return { rate, pct: (rate - 1) * 100, bpmOut: B.bpm * rate };
+    const sA = 1 / Math.sqrt(rate), sB = Math.sqrt(rate);
+    return { rate, sA, sB, T: A.bpm * sA };
 }
+const commonBeat = () => 60 / syncInfo().T; // duración de un beat durante el traslapo
 
 // Traslapo: número de beats de A que cae entre 3 y 5 s (prefiere compases completos)
 function overlapBeats() {
-    const p = beatLen(decks[0]);
+    const p = commonBeat();
     const target = +$('overlap').value;
     const lo = Math.ceil(3 / p), hi = Math.floor(5 / p);
     let opts = [];
@@ -71,7 +77,7 @@ function overlapBeats() {
     if (halves.length && Math.abs(pick(halves) * p - target) < 0.4) return pick(halves);
     return best;
 }
-const overlapSec = () => overlapBeats() * beatLen(decks[0]);
+const overlapSec = () => overlapBeats() * commonBeat();
 
 // ===== VOLUMEN IGUALADO =====
 // Ambas pistas se llevan al promedio de sus volúmenes percibidos
@@ -124,7 +130,7 @@ function choosePoint(i) {
     if (!$('auto').checked || !decks[0] || !decks[1]) { d.final = d.cue; return; }
     const bf = beatFeat(d);
     const p = beatLen(d);
-    const fadeDeck = i === 0 ? overlapSec() : overlapSec() * syncInfo().rate; // traslapo en tiempo de la pista
+    const fadeDeck = overlapSec() * (i === 0 ? syncInfo().sA : syncInfo().sB); // traslapo en tiempo de la pista
     const nb = Math.max(1, Math.round(fadeDeck / p));
     const ks = Math.round((d.cue - d.offset) / p);
     const R = Math.max(2, Math.min(12, Math.floor(6 / p)));
@@ -244,7 +250,7 @@ function drawWave(g, data, from, to, w, h, color) {
 
 function transitionSpan(i) {
     if (!decks[0] || !decks[1]) return 0;
-    return i === 0 ? overlapSec() : overlapSec() * syncInfo().rate;
+    return overlapSec() * (i === 0 ? syncInfo().sA : syncInfo().sB);
 }
 
 // Línea verde (sugerencia) con "asa" para arrastrar
@@ -398,12 +404,16 @@ function updateMixPanel() {
     const ready = decks[0] && decks[1];
     $('mixPanel').hidden = !ready;
     if (!ready) return;
-    const { rate, pct, bpmOut } = syncInfo();
+    const { sA, sB, T } = syncInfo();
+    const pc = x => `${x >= 1 ? '+' : ''}${((x - 1) * 100).toFixed(1)} %`;
     const info = $('syncInfo');
-    const sign = pct >= 0 ? '+' : '';
-    info.textContent = `B: ${decks[1].bpm.toFixed(2)} → ${bpmOut.toFixed(2)} BPM (velocidad ×${rate.toFixed(3)}, ${sign}${pct.toFixed(1)} %)`;
-    info.classList.toggle('warn', Math.abs(pct) > 8);
-    if (Math.abs(pct) > 8) info.textContent += ' ⚠️ diferencia grande: el tono de B cambiará bastante';
+    info.innerHTML = `Tempo en la mezcla: <b>${T.toFixed(1)} BPM</b><br>` +
+        `A: ${decks[0].bpm.toFixed(1)} → ${(decks[0].bpm * sA).toFixed(1)} (${pc(sA)}) · ` +
+        `B: ${decks[1].bpm.toFixed(1)} → ${(decks[1].bpm * sB).toFixed(1)} (${pc(sB)})<br>` +
+        `Después del traslapo, B vuelve poco a poco a su velocidad normal.`;
+    const big = Math.abs(sA - 1) > 0.08;
+    info.classList.toggle('warn', big);
+    if (big) info.innerHTML += '<br>⚠️ Tempos muy distintos: el tono cambiará notablemente durante la mezcla.';
     $('overlapVal').textContent = `${overlapSec().toFixed(1)} s (${overlapBeats()} beats)`;
 }
 
@@ -447,18 +457,30 @@ function resetListenButtons() {
 // ===== MOTOR DE MEZCLA (render offline: rápido y exacto) =====
 async function renderMix(style, full) {
     const A = decks[0], B = decks[1];
-    const { rate } = syncInfo();
+    const { sA, sB } = syncInfo();
     const sr = 44100;
-    const beat = beatLen(A);
-    const bar = 4 * beat;
+    const beat = commonBeat();                 // beat durante el traslapo
+    const barA = 4 * beatLen(A), barB = 4 * beatLen(B), bar = 4 * beat;
     const phase = +$('phase').value / 1000;
     const cueA = A.final, cueB = B.final;
 
-    const lead = full ? cueA : Math.min(cueA, 4 * bar);          // 4 compases antes del punto
-    const tMix = lead;                                           // momento del traslapo en el render
-    const bAvail = (B.duration - cueB) / rate;                   // cuánto le queda a B (ya acelerada)
-    const fade = Math.min(overlapSec(), bAvail);
-    const tail = full ? bAvail - fade : Math.min(4 * bar, bAvail - fade);
+    // --- A: suena normal y en los últimos compases antes del traslapo cambia poco a poco a sA ---
+    let lead = full ? cueA : Math.min(cueA, 4 * barA);          // tiempo de render antes del traslapo
+    let rampA = Math.min(lead, 8 * barA);
+    let advA = (lead - rampA) + rampA * (1 + sA) / 2;            // cuánto avanza A en ese tiempo
+    if (advA > cueA) { const k = cueA / advA; lead *= k; rampA *= k; advA = cueA; }
+    const tMix = lead;                                           // inicio del traslapo en el render
+
+    // --- B: entra a sB y después del traslapo vuelve poco a poco a 1 ---
+    const remB = B.duration - cueB;                              // audio de B disponible
+    const fade = Math.min(overlapSec(), remB / sB);
+    const rampB = 8 * barB;
+    let afterB;                                                  // tiempo de render que dura B tras el traslapo
+    const left = remB - fade * sB, rampUse = rampB * (sB + 1) / 2;
+    if (left <= 0) afterB = 0;
+    else if (left <= rampUse) afterB = left / ((sB + 1) / 2);
+    else afterB = rampB + (left - rampUse);
+    const tail = full ? afterB : Math.min(4 * bar, afterB);
     const total = tMix + fade + Math.max(0, tail);
 
     const oc = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
@@ -484,10 +506,19 @@ async function renderMix(style, full) {
     };
     const a = chain(A), b = chain(B);
 
-    a.src.start(0, cueA - lead);
-    b.src.playbackRate.value = rate;
-    let bOff = cueB - phase * rate, bWhen = tMix;
-    if (bOff < 0) { bWhen += -bOff / rate; bOff = 0; }
+    a.src.playbackRate.value = 1;
+    if (rampA > 0) {
+        a.src.playbackRate.setValueAtTime(1, tMix - rampA);
+        a.src.playbackRate.linearRampToValueAtTime(sA, tMix);
+    } else a.src.playbackRate.value = sA;
+    a.src.start(0, cueA - advA);
+
+    const tEnd = tMix + fade;
+    b.src.playbackRate.value = sB;
+    b.src.playbackRate.setValueAtTime(sB, tEnd);
+    b.src.playbackRate.linearRampToValueAtTime(1, tEnd + rampB);
+    let bOff = cueB - phase * sB, bWhen = tMix;
+    if (bOff < 0) { bWhen += -bOff / sB; bOff = 0; }
     b.src.start(bWhen, bOff);
 
     // Curvas de potencia constante
