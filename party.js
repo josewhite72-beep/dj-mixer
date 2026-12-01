@@ -504,8 +504,17 @@ const Party = (() => {
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('pFiles').addEventListener('change', e => {
         ctx();
-        for (const f of e.target.files) P.queue.push({ id: Math.random().toString(36).slice(2), file: f, name: f.name, status: 'pendiente', an: null });
+        // El selector acepta cualquier archivo (así Android permite elegir varios); aquí se filtra el audio
+        const AUDIO = /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|wma|amr|3gp|webm|mp4)$/i;
+        let added = 0, skipped = 0;
+        for (const f of e.target.files) {
+            if ((f.type && f.type.startsWith('audio/')) || AUDIO.test(f.name)) {
+                P.queue.push({ id: Math.random().toString(36).slice(2), file: f, name: f.name, status: 'pendiente', an: null });
+                added++;
+            } else skipped++;
+        }
         e.target.value = '';
+        status(`➕ ${added} canci${added === 1 ? 'ón agregada' : 'ones agregadas'}` + (skipped ? ` · ${skipped} archivo(s) ignorado(s) por no ser audio` : ''));
         renderQueue();
         analyzeQueue().then(() => { if ($('pOrder').value !== 'mine') applyOrder(); });
     });
