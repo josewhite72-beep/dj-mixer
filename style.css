@@ -198,3 +198,27 @@ canvas.lzoom { height: 70px; touch-action: none; }
 
 .struct-info { font-size: 12px; color: #ffd23f; margin: 4px 0 6px; min-height: 16px; }
 .struct-btn { width: 100%; margin-top: 6px; background: #3d3d1a; }
+
+/* ===== Party ===== */
+.pnow { border-color: #b14fff; }
+.ptitle { font-size: 20px; font-weight: bold; color: #e0b3ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psub { font-family: monospace; color: #ffd23f; margin: 4px 0 8px; }
+canvas.pwave { height: 56px; }
+.pnext { font-size: 14px; color: #a8d8ea; margin-top: 8px; min-height: 20px; }
+#pStart { background: #b14fff; font-size: 18px; }
+.prow { display: flex; gap: 8px; }
+.prow button { margin-top: 8px; flex: 1; }
+#pStop { flex: 0 0 64px; }
+.psettings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.psettings label { font-size: 13px; }
+#pQueue { list-style: none; margin-top: 8px; }
+.pitem { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,0.04); margin-bottom: 6px; }
+.pitem.now { background: rgba(177,79,255,0.25); border: 1px solid #b14fff; }
+.pitem.next { border: 1px dashed #b14fff; }
+.pitem.done { opacity: 0.45; }
+.pmain { flex: 1; min-width: 0; }
+.pname { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pmeta { display: block; font-size: 12px; color: #aaa; }
+.pbtns { display: flex; gap: 4px; }
+.pbtns .mini { padding: 6px 8px; }
+.tabs button { font-size: 14px; padding: 12px 4px; }

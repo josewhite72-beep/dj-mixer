@@ -1,6 +1,6 @@
 // Network-first: con conexión siempre trae la última versión (útil al desplegar en Vercel);
 // sin conexión usa la copia en caché.
-const CACHE_NAME = 'dj-mixer-v9';
+const CACHE_NAME = 'dj-mixer-v10';
 const ASSETS = [
     './',
     './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
     './bpm.js',
     './structure.js',
     './live.js',
+    './party.js',
     './manifest.json'
 ];
 

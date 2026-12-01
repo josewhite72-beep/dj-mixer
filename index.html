@@ -15,6 +15,7 @@
     <nav class="tabs">
         <button data-tab="auto" class="active">🎛️ Auto-DJ</button>
         <button data-tab="live">🎚️ Live DJ</button>
+        <button data-tab="party">🎉 Party</button>
     </nav>
 
     <main id="autoView">
@@ -169,11 +170,49 @@
         <section id="lrecs"></section>
     </main>
 
+    <main id="partyView" hidden>
+        <section class="panel pnow" id="pNow">
+            <div class="ptitle">Nada sonando</div>
+            <div class="psub">Agrega canciones y toca ▶ Empezar</div>
+            <canvas class="pwave"></canvas>
+            <div class="pnext"></div>
+            <button id="pStart" disabled>▶ Empezar fiesta</button>
+            <div class="row prow">
+                <button id="pNext" class="secondary">⏭ Mezclar ya</button>
+                <button id="pExtend" class="secondary">➕ Extender</button>
+                <button id="pStop" class="secondary">⏹</button>
+            </div>
+        </section>
+        <section class="panel">
+            <label class="file-btn">➕ Agregar canciones<input type="file" id="pFiles" accept="audio/*" multiple hidden></label>
+            <div class="psettings">
+                <label>Orden
+                    <select id="pOrder">
+                        <option value="mine">Mi orden</option>
+                        <option value="tempo">Por tempo (de lento a rápido)</option>
+                        <option value="random">Aleatorio</option>
+                    </select>
+                </label>
+                <label>Transición
+                    <select id="pStyle">
+                        <option value="auto">Automática</option>
+                        <option value="bass">Siempre intercambio de bajos</option>
+                        <option value="cut">Siempre corte en el compás</option>
+                    </select>
+                </label>
+            </div>
+            <p class="hint">Cada canción entra en la parte movida de su intro y sale al final de su 2.º coro. Automática: corte si los tempos difieren más de un 6 %; si no, intercambio de bajos.</p>
+            <div id="pCount" class="info"></div>
+            <ol id="pQueue"></ol>
+        </section>
+    </main>
+
     <div id="status" class="status"></div>
 
     <script src="bpm.js"></script>
     <script src="structure.js"></script>
     <script src="app.js"></script>
     <script src="live.js"></script>
+    <script src="party.js"></script>
 </body>
 </html>

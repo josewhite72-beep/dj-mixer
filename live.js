@@ -401,29 +401,19 @@ const LiveDJ = (() => {
     }
 
     // ---------- Pestañas ----------
+    // (la visibilidad de las vistas la maneja el gestor de pestañas en party.js)
     function enter() {
         L.active = true;
-        stopLive();                 // detener reproducción del Auto-DJ
-        $('autoView').hidden = true;
-        $('liveView').hidden = false;
         if (!raf) raf = requestAnimationFrame(frame);
     }
     function leave() {
         L.active = false;
         L.decks.forEach(pause);
-        $('autoView').hidden = false;
-        $('liveView').hidden = true;
-        [0, 1].forEach(i => decks[i] && (drawOverview(i), drawZoom(i)));
     }
+    const busy = () => !!L.rec;
 
     // ---------- Eventos ----------
     function bind() {
-        document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
-            if (L.rec) { status('Detén la grabación antes de cambiar de modo'); return; }
-            document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
-            b.dataset.tab === 'live' ? enter() : leave();
-        }));
-
         L.decks.forEach(D => {
             const el = ldEl(D.i);
             el.querySelector('.lload').addEventListener('click', () =>
@@ -482,5 +472,5 @@ const LiveDJ = (() => {
     }
     bind();
 
-    return { L, play, pause, sync, curPos, phaseDiff, setXf, setBass, setVol, startRec, stopRec, renderRec, enter, leave };
+    return { L, play, pause, sync, curPos, phaseDiff, setXf, setBass, setVol, startRec, stopRec, renderRec, enter, leave, busy };
 })();
