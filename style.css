@@ -195,3 +195,6 @@ canvas.lzoom { height: 70px; touch-action: none; }
     .live-grid { display: grid; grid-template-columns: 1fr 200px 1fr; align-items: start; }
     .live-hint { display: none; }
 }
+
+.struct-info { font-size: 12px; color: #ffd23f; margin: 4px 0 6px; min-height: 16px; }
+.struct-btn { width: 100%; margin-top: 6px; background: #3d3d1a; }

@@ -30,7 +30,8 @@
                 <button class="mini" data-bpm="2">×2</button>
                 <button class="mini tap">👆 Tap</button>
             </div>
-            <p class="hint">Arrastra la <b class="green">línea verde</b> a donde quieres que <b>empiece a entrar la Pista B</b> (normalmente cerca del final). Es solo una sugerencia.</p>
+            <p class="hint">La <b class="green">línea verde</b> se coloca sola al <b>final del 2.º coro</b>. Puedes moverla; la mezcla se ajusta al inicio de compás más cercano.</p>
+            <div class="struct-info"></div>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
             <div class="transport">
@@ -41,6 +42,7 @@
             <div class="play-time">Toca ▶ Escuchar y marca el punto mientras suena</div>
             <button class="mark" disabled>📍 Marcar punto de mezcla aquí</button>
             <div class="final-info"></div>
+            <button class="mini struct-btn" data-label="🎯 Volver a: final del 2.º coro">🎯 Volver a: final del 2.º coro</button>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
                 <button class="mini" data-move="-1">◀ beat</button>
@@ -63,7 +65,8 @@
                 <button class="mini" data-bpm="2">×2</button>
                 <button class="mini tap">👆 Tap</button>
             </div>
-            <p class="hint">Arrastra la <b class="green">línea verde</b> al punto <b>desde donde debe entrar</b> (un intro o un buen arranque). Es solo una sugerencia.</p>
+            <p class="hint">La <b class="green">línea verde</b> se coloca sola en la <b>parte movida del intro</b>. Puedes moverla; la mezcla se ajusta al inicio de compás más cercano.</p>
+            <div class="struct-info"></div>
             <canvas class="overview"></canvas>
             <canvas class="zoom"></canvas>
             <div class="transport">
@@ -74,6 +77,7 @@
             <div class="play-time">Toca ▶ Escuchar y marca el punto mientras suena</div>
             <button class="mark" disabled>📍 Marcar punto de mezcla aquí</button>
             <div class="final-info"></div>
+            <button class="mini struct-btn" data-label="🎯 Volver a: intro movido">🎯 Volver a: intro movido</button>
             <div class="cue-row">
                 <button class="mini" data-move="-4">◀◀ compás</button>
                 <button class="mini" data-move="-1">◀ beat</button>
@@ -93,7 +97,7 @@
         </label>
         <label class="check">
             <input type="checkbox" id="auto" checked>
-            Buscar el punto más limpio cerca de mi sugerencia
+            Ajustar mi línea al inicio de compás (o al punto más limpio si no hay estructura)
         </label>
         <p class="hint">La línea blanca punteada es el punto que eligió el sistema. Desmarca la casilla para usar exactamente tu línea verde.</p>
         <label>Ajuste fino de B: <b id="phaseVal">0 ms</b>
@@ -168,6 +172,7 @@
     <div id="status" class="status"></div>
 
     <script src="bpm.js"></script>
+    <script src="structure.js"></script>
     <script src="app.js"></script>
     <script src="live.js"></script>
 </body>

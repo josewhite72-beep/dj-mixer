@@ -10,10 +10,13 @@ const COLORS = ['#e94560', '#3a86ff']; // A rojo, B azul
 const LINE = '#2ecc71';                // línea de sugerencia (verde)
 
 const STYLES = [
-    { id: 'bass',  name: '🔊 Intercambio de bajos (recomendado)', desc: 'B entra sin graves; a mitad del traslapo se cambian los bajos y A se va. Es la mezcla más limpia.' },
+    { id: 'bass',  name: '🔊 Intercambio de bajos', desc: 'B entra sin graves; a mitad del traslapo se cambian los bajos y A se va.' },
+    { id: 'cut',   name: '✂️ Corte en el compás', desc: 'A termina justo al cerrar el compás y B entra de golpe en el "1", cada una a su tempo y tono originales.' },
     { id: 'suave', name: '🌊 Fundido suave', desc: 'A baja mientras B sube, con curva de potencia constante.' },
     { id: 'echo',  name: '🌀 Salida con eco', desc: 'B sube y A se corta a mitad dejando un eco al ritmo.' },
 ];
+// Corte si los tempos difieren más de un 6 %; si no, intercambio de bajos
+const recommendedStyle = () => Math.abs(Math.log(syncInfo().rate)) > Math.log(1.06) ? 'cut' : 'bass';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -39,6 +42,21 @@ function ctx() {
 
 // ===== BEATGRID =====
 const beatLen = d => 60 / d.bpm;
+// Índice de un beat que es "1" de compás (de la estructura; si no hay, el punto de mezcla)
+const barRefK = d => d.struct ? d.struct.downbeatBeat : Math.round((d.final - d.offset) / beatLen(d));
+function snapBar(d, t) {
+    const p = beatLen(d), m = barRefK(d);
+    let k = Math.round(((t - d.offset) / p - m) / 4) * 4 + m;
+    while (d.offset + k * p < 0) k += 4;
+    while (d.offset + k * p > d.duration - 0.05) k -= 4;
+    return d.offset + k * p;
+}
+function runStructure(d) {
+    try { d.struct = Structure.analyze(d.buffer, { bpm: d.bpm, offset: d.offset, features: d.feat }); }
+    catch (e) { console.warn('Estructura no disponible', e); d.struct = null; }
+}
+// Punto según la estructura: A → final del 2.º coro · B → intro movido
+const structPoint = (i, d) => d.struct ? (i === 0 ? d.struct.outPoint : d.struct.inPoint) : null;
 function snap(d, t) {
     const p = beatLen(d);
     let s = d.offset + Math.round((t - d.offset) / p) * p;
@@ -128,6 +146,7 @@ function choosePoint(i) {
     const d = decks[i];
     if (!d) return;
     if (!$('auto').checked || !decks[0] || !decks[1]) { d.final = d.cue; return; }
+    if (d.struct) { d.final = snapBar(d, d.cue); return; }   // respeta las frases de la canción
     const bf = beatFeat(d);
     const p = beatLen(d);
     const fadeDeck = overlapSec() * (i === 0 ? syncInfo().sA : syncInfo().sB); // traslapo en tiempo de la pista
@@ -189,8 +208,12 @@ async function loadDeck(i, file) {
             loud: Math.max(1e-4, BPM.loudness(res.features)), gain: 1,
             cue: 0, final: 0, wave: null,
         };
-        // Sugerencia inicial: A → 75 % de la canción; B → primer beat
-        d.cue = snap(d, i === 0 ? d.duration * 0.75 : d.offset);
+        status(`Buscando coros e intro de ${file.name}…`, 'busy');
+        await wait(30);
+        runStructure(d);
+        // Punto inicial: A → final del 2.º coro; B → intro movido (si no hay estructura: 75 % / primer beat)
+        const sp = structPoint(i, d);
+        d.cue = sp != null ? sp : snap(d, i === 0 ? d.duration * 0.75 : d.offset);
         d.final = d.cue;
         decks[i] = d;
         el.querySelector('.deck-body').hidden = false;
@@ -211,6 +234,7 @@ function setBpm(i, v) {
     const r = BPM.refine(d.feat, v);
     d.bpm = r.bpm;
     d.offset = r.offset;
+    runStructure(d);
     d.cue = snap(d, d.cue);
     refreshAll();
     status(`BPM de la Pista ${i ? 'B' : 'A'}: ${d.bpm.toFixed(2)}`);
@@ -243,7 +267,7 @@ function scheduleClicks(i) {
     const p = beatLen(d), now = audioCtx.currentTime;
     const toCtx = t => live.startAt + (t - live.offset);
     if (live.nextK == null) live.nextK = Math.ceil((live.offset + Math.max(0, now - live.startAt) - d.offset) / p);
-    const kRef = Math.round((d.final - d.offset) / p);
+    const kRef = barRefK(d);
     for (;;) {
         const t = d.offset + live.nextK * p, when = toCtx(t);
         if (when > now + 0.25) break;
@@ -337,6 +361,22 @@ function drawFinalLine(g, x, h, dpr) {
     g.restore();
 }
 
+// Coros detectados: franja amarilla arriba con C1, C2, C3…; intro movido: marca ▸
+function drawSections(g, d, w, h, dpr) {
+    if (!d.struct) return;
+    g.font = `bold ${9 * dpr}px sans-serif`;
+    d.struct.choruses.forEach((c, n) => {
+        const x0 = c.t0 / d.duration * w, x1 = c.t1 / d.duration * w;
+        g.fillStyle = n === 1 ? 'rgba(255,210,63,0.95)' : 'rgba(255,210,63,0.55)';
+        g.fillRect(x0, 0, x1 - x0, 10 * dpr);
+        g.fillStyle = '#222';
+        g.fillText('C' + (n + 1), x0 + 2 * dpr, 8.5 * dpr);
+    });
+    const xi = d.struct.inPoint / d.duration * w;
+    g.fillStyle = 'rgba(46,204,113,0.9)';
+    g.beginPath(); g.moveTo(xi, h - 10 * dpr); g.lineTo(xi + 8 * dpr, h - 5 * dpr); g.lineTo(xi, h); g.fill();
+}
+
 function drawOverview(i) {
     const d = decks[i], c = deckEl(i).querySelector('.overview');
     const { w, h, dpr } = fitCanvas(c);
@@ -350,6 +390,7 @@ function drawOverview(i) {
         drawWave(wg, d.buffer.getChannelData(0), 0, d.buffer.length, w, h, COLORS[i]);
     }
     g.drawImage(d.wave, 0, 0);
+    drawSections(g, d, w, h, dpr);
     const xf = d.final / d.duration * w;
     const span = transitionSpan(i) / d.duration * w;
     if (span) {
@@ -397,7 +438,7 @@ function drawZoom(i) {
     g.restore();
     // Rejilla de beats: el punto elegido es el "1"
     const p = beatLen(d);
-    const kRef = Math.round((d.final - d.offset) / p);
+    const kRef = barRefK(d);
     g.font = `${11 * dpr}px monospace`;
     for (let k = Math.ceil((t0 - d.offset) / p); d.offset + k * p <= t1; k++) {
         const t = d.offset + k * p;
@@ -422,8 +463,21 @@ function refreshDeck(i) {
     el.querySelector('.cue-time').textContent = fmt(d.cue);
     el.querySelector('.info').textContent = `${d.name} · ${fmt(d.duration)}` +
         (decks[0] && decks[1] ? ` · volumen ${dB(d.gain)}` : '');
+    const si = el.querySelector('.struct-info');
+    if (d.struct) {
+        const ch = d.struct.choruses.map(c => fmt(c.t0).slice(0, -3)).join(', ');
+        si.textContent = d.struct.method === 'coro'
+            ? `Coros (C): ${ch} · ${i === 0 ? 'salida al final del 2.º coro: ' + fmt(d.struct.outPoint).slice(0, -3) : 'intro movido (▸): ' + fmt(d.struct.inPoint).slice(0, -3)}`
+            : (i === 0 ? `No encontré un 2.º coro claro: salida en un final de frase (${fmt(d.struct.outPoint).slice(0, -3)})`
+                       : `Intro movido (▸): ${fmt(d.struct.inPoint).slice(0, -3)}`);
+    } else si.textContent = '';
     const fi = el.querySelector('.final-info');
-    if (decks[0] && decks[1] && $('auto').checked) {
+    if (decks[0] && decks[1] && $('auto').checked && d.struct) {
+        const isStruct = Math.abs(d.final - structPoint(i, d)) < 0.05;
+        fi.textContent = isStruct
+            ? `✔ Punto de mezcla: ${fmt(d.final)} (${i === 0 ? 'final del 2.º coro' : 'intro movido'})`
+            : `➜ Punto de mezcla: ${fmt(d.final)} (inicio de compás más cercano a tu línea)`;
+    } else if (decks[0] && decks[1] && $('auto').checked) {
         const nb = Math.round((d.final - d.cue) / beatLen(d));
         fi.textContent = nb === 0
             ? `✔ Tu sugerencia ya es el punto más limpio (${fmt(d.final)})`
@@ -463,6 +517,7 @@ function updateMixPanel() {
     const big = Math.abs(sA - 1) > 0.08;
     info.classList.toggle('warn', big);
     if (big) info.innerHTML += '<br>⚠️ Tempos muy distintos: el tono cambiará notablemente durante la mezcla.';
+    if (recommendedStyle() === 'cut') info.innerHTML += '<br>✂️ Con esta diferencia de tempo te recomiendo el <b>corte en el compás</b>: cada canción conserva su tempo y tono.';
     $('overlapVal').textContent = `${overlapSec().toFixed(1)} s (${overlapBeats()} beats)`;
 }
 
@@ -506,7 +561,9 @@ function resetListenButtons() {
 // ===== MOTOR DE MEZCLA (render offline: rápido y exacto) =====
 async function renderMix(style, full) {
     const A = decks[0], B = decks[1];
-    const { sA, sB } = syncInfo();
+    const cut = style === 'cut';
+    let { sA, sB } = syncInfo();
+    if (cut) { sA = 1; sB = 1; }                 // en el corte nadie cambia de tempo
     const sr = 44100;
     const beat = commonBeat();                 // beat durante el traslapo
     const barA = 4 * beatLen(A), barB = 4 * beatLen(B), bar = 4 * beat;
@@ -515,21 +572,21 @@ async function renderMix(style, full) {
 
     // --- A: suena normal y en los últimos compases antes del traslapo cambia poco a poco a sA ---
     let lead = full ? cueA : Math.min(cueA, 4 * barA);          // tiempo de render antes del traslapo
-    let rampA = Math.min(lead, 8 * barA);
+    let rampA = cut ? 0 : Math.min(lead, 8 * barA);
     let advA = (lead - rampA) + rampA * (1 + sA) / 2;            // cuánto avanza A en ese tiempo
     if (advA > cueA) { const k = cueA / advA; lead *= k; rampA *= k; advA = cueA; }
     const tMix = lead;                                           // inicio del traslapo en el render
 
     // --- B: entra a sB y después del traslapo vuelve poco a poco a 1 ---
     const remB = B.duration - cueB;                              // audio de B disponible
-    const fade = Math.min(overlapSec(), remB / sB);
+    const fade = cut ? 0.02 : Math.min(overlapSec(), remB / sB);
     const rampB = 8 * barB;
     let afterB;                                                  // tiempo de render que dura B tras el traslapo
     const left = remB - fade * sB, rampUse = rampB * (sB + 1) / 2;
     if (left <= 0) afterB = 0;
     else if (left <= rampUse) afterB = left / ((sB + 1) / 2);
     else afterB = rampB + (left - rampUse);
-    const tail = full ? afterB : Math.min(4 * bar, afterB);
+    const tail = full ? afterB : Math.min((cut ? 8 : 4) * bar, afterB);
     const total = tMix + fade + Math.max(0, tail);
 
     const oc = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
@@ -581,7 +638,13 @@ async function renderMix(style, full) {
     b.g.gain.value = 0;
     const mid = tMix + fade / 2;
 
-    if (style === 'suave') {
+    if (cut) {
+        // A se corta al cerrar el compás (microfundido de 20 ms para evitar el "clic"); B entra en el "1"
+        a.g.gain.setValueAtTime(1, tMix - 0.02);
+        a.g.gain.linearRampToValueAtTime(0, tMix);
+        b.g.gain.setValueAtTime(0, tMix);
+        b.g.gain.linearRampToValueAtTime(1, tMix + 0.005);
+    } else if (style === 'suave') {
         a.g.gain.setValueCurveAtTime(down, tMix, fade);
         b.g.gain.setValueCurveAtTime(up, tMix, fade);
     } else if (style === 'bass') {
@@ -628,7 +691,10 @@ async function generatePreviews() {
     clearPreviews();
     $('btnRender').disabled = true;
     try {
-        for (const st of STYLES) {
+        const rec = recommendedStyle();
+        const order = [...STYLES].sort((x, y) => (y.id === rec) - (x.id === rec))
+            .map(st => st.id === rec ? { ...st, name: st.name + ' ⭐ recomendado' } : st);
+        for (const st of order) {
             status(`Generando preview: ${st.name}…`, 'busy');
             await wait(10);
             const r = await renderMix(st.id, false);
@@ -871,6 +937,12 @@ document.querySelectorAll('.deck').forEach(el => {
     el.querySelectorAll('[data-move]').forEach(b =>
         b.addEventListener('click', () => moveCue(i, +b.dataset.move)));
 
+    el.querySelector('.struct-btn').addEventListener('click', () => {
+        const d = decks[i]; if (!d) return;
+        const sp = structPoint(i, d);
+        if (sp == null) { status('No hay estructura detectada para esta canción'); return; }
+        d.cue = sp; refreshAll();
+    });
     bindOverviewDrag(i, el.querySelector('.overview'));
     bindZoomDrag(i, el.querySelector('.zoom'));
 

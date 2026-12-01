@@ -338,7 +338,7 @@ const LiveDJ = (() => {
         const toX = t => (t - t0) / (t1 - t0) * z.w;
         gz.fillRect(0, 0, z.w, z.h);
         drawPeaks(gz, D.peaks, t0, t1, z.w, z.h, COLORS[D.i] + 'c0');
-        const p = beatLen(d), kRef = Math.round((d.cue - d.offset) / p);
+        const p = beatLen(d), kRef = barRefK(d);
         gz.font = `${10 * dpr}px monospace`;
         for (let k = Math.ceil((t0 - d.offset) / p); d.offset + k * p <= t1; k++) {
             const t = d.offset + k * p;
