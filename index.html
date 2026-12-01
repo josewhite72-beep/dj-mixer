@@ -12,6 +12,13 @@
 <body>
     <h1>🎧 DJ Mixer PWA</h1>
 
+    <nav class="tabs">
+        <button data-tab="auto" class="active">🎛️ Auto-DJ</button>
+        <button data-tab="live">🎚️ Live DJ</button>
+    </nav>
+
+    <main id="autoView">
+
     <section class="deck" data-deck="0">
         <h2>Pista A <small>suena primero</small></h2>
         <label class="file-btn">📂 Elegir canción<input type="file" accept="audio/*" hidden></label>
@@ -97,10 +104,71 @@
     </section>
 
     <section id="previews"></section>
+    </main>
+
+    <main id="liveView" hidden>
+        <p class="hint live-hint">Las canciones son las mismas del Auto-DJ. Gira el teléfono en horizontal para ver todo junto.</p>
+        <div class="live-grid">
+            <section class="ldeck empty" data-deck="0">
+                <div class="ltitle"><b>A</b><span class="lname">Sin canción</span><button class="mini lload">📂</button></div>
+                <canvas class="lover"></canvas>
+                <canvas class="lzoom"></canvas>
+                <div class="lstats"><span class="ltime">0:00.00</span><span class="lbeats"><i></i><i></i><i></i><i></i></span><span class="lbpm">— BPM</span></div>
+                <div class="lrow">
+                    <button class="lcue">CUE</button>
+                    <button class="lplay">▶</button>
+                    <button class="lsync">SYNC</button>
+                </div>
+                <div class="lrow">
+                    <button class="lnudge" data-n="-1">◀ Frenar</button>
+                    <button class="lbass">🔇 Bajos</button>
+                    <button class="lnudge" data-n="1">Acelerar ▶</button>
+                </div>
+                <label class="lslider">Tempo <b class="lpct">0.0 %</b> <button class="mini lreset">0</button>
+                    <input type="range" class="ltempo" min="-16" max="16" step="0.1" value="0">
+                </label>
+                <label class="lslider">Volumen
+                    <input type="range" class="lvol" min="0" max="1" step="0.01" value="1">
+                </label>
+            </section>
+            <section class="lmixer">
+                <div id="lphase">Desfase: —</div>
+                <div class="xf-labels"><span class="a">A</span><span>Crossfader</span><span class="b">B</span></div>
+                <input type="range" id="xf" min="0" max="1" step="0.01" value="0.5">
+                <button class="mini" id="xfCenter">⬌ Centrar</button>
+                <button id="lrec">⏺ Grabar</button>
+                <div id="lrecTime"></div>
+            </section>
+            <section class="ldeck empty" data-deck="1">
+                <div class="ltitle"><b>B</b><span class="lname">Sin canción</span><button class="mini lload">📂</button></div>
+                <canvas class="lover"></canvas>
+                <canvas class="lzoom"></canvas>
+                <div class="lstats"><span class="ltime">0:00.00</span><span class="lbeats"><i></i><i></i><i></i><i></i></span><span class="lbpm">— BPM</span></div>
+                <div class="lrow">
+                    <button class="lcue">CUE</button>
+                    <button class="lplay">▶</button>
+                    <button class="lsync">SYNC</button>
+                </div>
+                <div class="lrow">
+                    <button class="lnudge" data-n="-1">◀ Frenar</button>
+                    <button class="lbass">🔇 Bajos</button>
+                    <button class="lnudge" data-n="1">Acelerar ▶</button>
+                </div>
+                <label class="lslider">Tempo <b class="lpct">0.0 %</b> <button class="mini lreset">0</button>
+                    <input type="range" class="ltempo" min="-16" max="16" step="0.1" value="0">
+                </label>
+                <label class="lslider">Volumen
+                    <input type="range" class="lvol" min="0" max="1" step="0.01" value="1">
+                </label>
+            </section>
+        </div>
+        <section id="lrecs"></section>
+    </main>
 
     <div id="status" class="status"></div>
 
     <script src="bpm.js"></script>
     <script src="app.js"></script>
+    <script src="live.js"></script>
 </body>
 </html>

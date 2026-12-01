@@ -340,6 +340,7 @@ function drawFinalLine(g, x, h, dpr) {
 function drawOverview(i) {
     const d = decks[i], c = deckEl(i).querySelector('.overview');
     const { w, h, dpr } = fitCanvas(c);
+    if (!w || !h) return; // vista oculta (modo Live)
     const g = c.getContext('2d');
     if (!d.wave || d.wave.width !== w || d.wave.height !== h) {
         d.wave = document.createElement('canvas');
@@ -374,6 +375,7 @@ function zoomRange(i) {
 function drawZoom(i) {
     const d = decks[i], c = deckEl(i).querySelector('.zoom');
     const { w, h, dpr } = fitCanvas(c);
+    if (!w || !h) return;
     const g = c.getContext('2d');
     g.fillStyle = '#000';
     g.fillRect(0, 0, w, h);
